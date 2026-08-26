@@ -1,0 +1,55 @@
+# === Qt Creator / Configurações locais ===
+*.pro.user
+*.pro.user.*
+*.qmlproject.user
+*.qmlproject.user.*
+.qtcreator/
+
+# === Pastas de Build (CMake / QMake) ===
+build/
+build-*/
+bin/
+*.dir/
+
+# === Arquivos Objeto e Binários ===
+*.o
+*.obj
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.a
+*.lib
+*.exp
+
+# === Arquivos gerados pelo Meta-Object Compiler (MOC), UIC e RCC ===
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+*.moc
+
+# === Arquivos de Cache e Compilação ===
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+Makefile.*
+*.Makefile
+
+# === Logs, Dumps e Arquivos Temporários ===
+*.log
+*.tmp
+*.bak
+*~
+
+# === VS Code / CLion (caso use outras IDEs) ===
+.vscode/
+.idea/
+.vs/
+*.vcxproj*
+
+# === Arquivos do Sistema Operacional ===
+.DS_Store
+Thumbs.db
