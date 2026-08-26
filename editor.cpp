@@ -18,28 +18,64 @@ Editor::Editor(QWidget *parent) : QTextEdit(parent) {
     setAutoFormatting(QTextEdit::AutoNone);
 }
 
-// Timestamp
+// Timestamp (old for test if some bug happen)
+// void Editor::mouseMoveEvent(QMouseEvent *event) {
+//     QTextCursor cursor = cursorForPosition(event->pos());
+//     QTextBlock block = cursor.block();
+//     QString blockText = block.text();
+//     int cursorInBlockPos = cursor.position() - block.position();
+
+//     bool hoverOnTimestamp = false;
+
+//     QRegularExpressionMatchIterator it = timestampRegex.globalMatch(blockText);
+//     while (it.hasNext()) {
+//         QRegularExpressionMatch match = it.next();
+//         if (cursorInBlockPos >= match.capturedStart() && cursorInBlockPos <= match.capturedEnd()) {
+//             hoverOnTimestamp = true;
+//             break;
+//         }
+//     }
+
+//     if (hoverOnTimestamp) {
+//         viewport()->setCursor(Qt::PointingHandCursor);
+//     } else {
+//         viewport()->setCursor(Qt::IBeamCursor);
+//     }
+
+//     QTextEdit::mouseMoveEvent(event);
+// }
+
 void Editor::mouseMoveEvent(QMouseEvent *event) {
     QTextCursor cursor = cursorForPosition(event->pos());
     QTextBlock block = cursor.block();
     QString blockText = block.text();
-    int cursorInBlockPos = cursor.position() - block.position();
 
     bool hoverOnTimestamp = false;
 
-    QRegularExpressionMatchIterator it = timestampRegex.globalMatch(blockText);
-    while (it.hasNext()) {
-        QRegularExpressionMatch match = it.next();
-        if (cursorInBlockPos >= match.capturedStart() && cursorInBlockPos <= match.capturedEnd()) {
-            hoverOnTimestamp = true;
-            break;
+    // 1. Verificação rápida: se o bloco não tem colchetes, pula o regex
+    if (blockText.contains('[')) {
+        int cursorInBlockPos = cursor.position() - block.position();
+
+        // 2. Extrai apenas uma fatia curta de texto ao redor do cursor (~30 caracteres)
+        int startPos = qMax(0, cursorInBlockPos - 15);
+        int length = qMin(blockText.length() - startPos, 30);
+        QString textSlice = blockText.mid(startPos, length);
+
+        QRegularExpressionMatch match = timestampRegex.match(textSlice);
+        if (match.hasMatch()) {
+            int matchStartInBlock = startPos + match.capturedStart();
+            int matchEndInBlock = startPos + match.capturedEnd();
+
+            if (cursorInBlockPos >= matchStartInBlock && cursorInBlockPos <= matchEndInBlock) {
+                hoverOnTimestamp = true;
+            }
         }
     }
 
-    if (hoverOnTimestamp) {
-        viewport()->setCursor(Qt::PointingHandCursor);
-    } else {
-        viewport()->setCursor(Qt::IBeamCursor);
+    // 3. Só altera o cursor no SO se o estado realmente mudou
+    Qt::CursorShape targetShape = hoverOnTimestamp ? Qt::PointingHandCursor : Qt::IBeamCursor;
+    if (viewport()->cursor().shape() != targetShape) {
+        viewport()->setCursor(targetShape);
     }
 
     QTextEdit::mouseMoveEvent(event);
