@@ -36,6 +36,7 @@
 #include <QKeyEvent>
 #include <QSplitter>
 #include <QShortcut>
+#include <QStyleHints>
 #include "editor.h"
 #include "videoplayer.h"
 
@@ -78,6 +79,9 @@ private slots:
 
     void onDocumentLayoutChanged();
     void insertVideoTimestamp();
+
+    void applySystemTheme();
+    void onColorSchemeChanged(Qt::ColorScheme scheme);
 
 protected:
     void closeEvent(QCloseEvent *event) override;

@@ -23,6 +23,8 @@
 #include "projectmanager.h"
 #include <QTemporaryFile>
 #include <QStandardPaths>
+#include <QGuiApplication>
+#include <QStyleHints>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     editor = new Editor(this);
@@ -69,11 +71,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     // 6. Conectar o clique do timestamp do Editor com o Seek do Player
     //connect(editor, &Editor::timestampClicked, player, &VideoPlayer::seekTo);
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged,
+            this, &MainWindow::onColorSchemeChanged);
 
     // 7. Configuração da Janela Maximizada
     updateWindowTitle();
     applyPageSetup();
-    setLightTheme();
+    applySystemTheme();
 
     // Substitui o resize(800, 600) para abrir preenchendo a tela inteira
     showMaximized();
@@ -171,7 +175,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     updateWindowTitle();
 
     applyPageSetup();
-    setLightTheme();
+    applySystemTheme();
 }
 
 void MainWindow::insertVideoTimestamp() {
@@ -516,15 +520,102 @@ void MainWindow::applyPageSetup() {
 }
 
 void MainWindow::setLightTheme() {
-    editor->setStyleSheet(
-        "QTextEdit { color: black; background-color: white; "
-        "border: 1px solid #ddd; border-radius: 4px; padding: 0px; }");
+    qApp->setStyleSheet(
+        "QMainWindow, QDialog, QMessageBox { background-color: #f5f5f7; color: #1f1f1f; }"
+        "QMenuBar { background-color: #f5f5f7; color: #1f1f1f; border-bottom: 1px solid #dcdcdc; }"
+        "QMenuBar::item:selected { background-color: #e4e4e7; border-radius: 4px; }"
+        "QMenu { background-color: #ffffff; color: #1f1f1f; border: 1px solid #dcdcdc; padding: 4px; }"
+        "QMenu::item:selected { background-color: #007acc; color: #ffffff; border-radius: 3px; }"
+        "QSplitter::handle { background-color: #e0e0e0; width: 2px; }"
+
+        // Editor
+        "QTextEdit {"
+        "   background-color: #ffffff;"
+        "   color: #1f1f1f;"
+        "   border: none;"
+        "   selection-background-color: #add6ff;"
+        "   selection-color: #000000;"
+        "   padding: 12px;"
+        "}"
+
+        // Labels e Textos dos Diálogos
+        "QLabel { color: #1f1f1f; font-size: 12px; }"
+        "TimeBarWidget + QHBoxLayout QLabel { font-family: monospace; font-size: 11px; }"
+
+        // Botões (MainWindow e Caixas de Diálogo)
+        "QPushButton {"
+        "   background-color: #ffffff;"
+        "   color: #1f1f1f;"
+        "   border: 1px solid #cccccc;"
+        "   border-radius: 4px;"
+        "   padding: 5px 14px;"
+        "}"
+        "QPushButton:hover { background-color: #f0f0f0; border-color: #b0b0b0; }"
+        "QPushButton:pressed { background-color: #e5e5e5; }"
+        );
+
+    // Atualiza a barra de tempo para cores claras
+    if (player) {
+        player->setThemeColors(false);
+    }
 }
 
 void MainWindow::setDarkTheme() {
-    editor->setStyleSheet(
-        "QTextEdit { color: white; background-color: black; "
-        "border: 1px solid #ddd; border-radius: 4px; padding: 0px; }");
+    qApp->setStyleSheet(
+        "QMainWindow, QDialog, QMessageBox { background-color: #1e1e1e; color: #d4d4d4; }"
+        "QMenuBar { background-color: #1e1e1e; color: #cccccc; border-bottom: 1px solid #2d2d2d; }"
+        "QMenuBar::item:selected { background-color: #333333; border-radius: 4px; }"
+        "QMenu { background-color: #252526; color: #cccccc; border: 1px solid #3c3c3c; padding: 4px; }"
+        "QMenu::item:selected { background-color: #094771; color: #ffffff; border-radius: 3px; }"
+        "QSplitter::handle { background-color: #2d2d2d; width: 2px; }"
+
+        // Editor
+        "QTextEdit {"
+        "   background-color: #1e1e1e;"
+        "   color: #d4d4d4;"
+        "   border: none;"
+        "   selection-background-color: #264f78;"
+        "   selection-color: #ffffff;"
+        "   padding: 12px;"
+        "}"
+
+        // Labels e Textos dos Diálogos
+        "QLabel { color: #d4d4d4; font-size: 12px; }"
+        "TimeBarWidget + QHBoxLayout QLabel { font-family: monospace; font-size: 11px; }"
+
+        // Botões (MainWindow e Caixas de Diálogo)
+        "QPushButton {"
+        "   background-color: #2d2d2d;"
+        "   color: #cccccc;"
+        "   border: 1px solid #3e3e42;"
+        "   border-radius: 4px;"
+        "   padding: 5px 14px;"
+        "}"
+        "QPushButton:hover { background-color: #3e3e42; border-color: #555555; }"
+        "QPushButton:pressed { background-color: #1e1e1e; }"
+        );
+
+    // Atualiza a barra de tempo para cores escuras
+    if (player) {
+        player->setThemeColors(true);
+    }
+}
+
+void MainWindow::applySystemTheme() {
+    Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+    if (scheme == Qt::ColorScheme::Dark) {
+        setDarkTheme();
+    } else {
+        setLightTheme();
+    }
+}
+
+void MainWindow::onColorSchemeChanged(Qt::ColorScheme scheme) {
+    if (scheme == Qt::ColorScheme::Dark) {
+        setDarkTheme();
+    } else {
+        setLightTheme();
+    }
 }
 
 void MainWindow::exitApp() {

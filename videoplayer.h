@@ -24,6 +24,24 @@ public:
         setFixedHeight(24);
         setMouseTracking(true); // Permite capturar movimento sem precisar clicar
         setFocusPolicy(Qt::NoFocus);
+        setDarkThemeColors(true);
+    }
+
+    void setDarkThemeColors(bool isDark) {
+        if (isDark) {
+            m_bgColor = QColor("#222222");
+            m_borderColor = QColor("#3a3a3a");
+            m_progressColor = QColor("#1e3d59");
+            m_hoverLineColor = QColor(255, 255, 255, 140);
+            m_playheadColor = QColor("#00bcd4");
+        } else {
+            m_bgColor = QColor("#e5e5ea");
+            m_borderColor = QColor("#d1d1d6");
+            m_progressColor = QColor("#c7e0f4");
+            m_hoverLineColor = QColor(0, 0, 0, 100);
+            m_playheadColor = QColor("#007acc");
+        }
+        update();
     }
 
     void setDuration(qint64 duration) {
@@ -61,8 +79,8 @@ protected:
         int h = height();
 
         // 1. Fundo da barra
-        p.fillRect(rect(), QColor("#222222"));
-        p.setPen(QColor("#3a3a3a"));
+        p.fillRect(rect(), m_bgColor);
+        p.setPen(m_borderColor);
         p.drawRect(0, 0, w - 1, h - 1);
 
         if (m_duration <= 0) return;
@@ -70,22 +88,22 @@ protected:
         // 2. Progresso percorrido
         double progressRatio = static_cast<double>(m_position) / m_duration;
         int progressWidth = static_cast<int>(progressRatio * w);
-        p.fillRect(0, 0, progressWidth, h, QColor("#1e3d59"));
+        p.fillRect(0, 0, progressWidth, h, m_progressColor);
 
-        // 3. Linha indicadora da posição do mouse (Hover Guide)
+        // 3. Hover Guide
         if (m_hoverX >= 0 && m_hoverX < w) {
-            p.setPen(QPen(QColor(255, 255, 255, 140), 1, Qt::DashLine));
+            p.setPen(QPen(m_hoverLineColor, 1, Qt::DashLine));
             p.drawLine(m_hoverX, 0, m_hoverX, h);
         }
 
-        // 4. Playhead principal (Linha vertical colorida + seta/marcador)
+        // 4. Playhead
         int playheadX = progressWidth;
         if (playheadX >= w) playheadX = w - 1;
 
-        p.setPen(QPen(QColor("#00bcd4"), 2));
+        p.setPen(QPen(m_playheadColor, 2));
         p.drawLine(playheadX, 0, playheadX, h);
 
-        p.setBrush(QColor("#00bcd4"));
+        p.setBrush(m_playheadColor);
         p.setPen(Qt::NoPen);
         QPolygon marker;
         marker << QPoint(playheadX - 5, 0)
@@ -125,6 +143,12 @@ private:
     qint64 m_position = 0;
     int m_hoverX = -1; // Posição atual do mouse na barra (-1 quando fora)
 
+    QColor m_bgColor;
+    QColor m_borderColor;
+    QColor m_progressColor;
+    QColor m_hoverLineColor;
+    QColor m_playheadColor;
+
     qint64 posToMs(int x) const {
         if (width() <= 0) return 0;
         double ratio = static_cast<double>(x) / width();
@@ -150,6 +174,11 @@ public:
     qint64 position() const { return mediaPlayer ? mediaPlayer->position() : 0; }
     QString currentSourcePath() const { return currentMediaUrl.toLocalFile(); }
     void resetPlayer();
+    void setThemeColors(bool isDark) {
+        if (timeBar) {
+            timeBar->setDarkThemeColors(isDark);
+        }
+    }
 
 public slots:
     void play();
