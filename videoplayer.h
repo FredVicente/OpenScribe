@@ -11,6 +11,132 @@
 #include <QVBoxLayout>
 #include <QUrl>
 #include <QStackedLayout>
+#include <QPainter>
+#include <QMouseEvent>
+#include <QToolTip>
+#include <QAudioOutput>
+
+class TimeBarWidget : public QWidget {
+    Q_OBJECT
+public:
+    explicit TimeBarWidget(QWidget *parent = nullptr) : QWidget(parent) {
+        setMinimumHeight(24);
+        setFixedHeight(24);
+        setMouseTracking(true); // Permite capturar movimento sem precisar clicar
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+    void setDuration(qint64 duration) {
+        m_duration = duration;
+        update();
+    }
+
+    void setPosition(qint64 position) {
+        m_position = position;
+        update();
+    }
+
+    static QString formatTime(qint64 ms) {
+        if (ms < 0) ms = 0;
+        int hours = ms / 3600000;
+        int minutes = (ms % 3600000) / 60000;
+        int seconds = (ms % 60000) / 1000;
+        int millis = ms % 1000;
+        return QString("%1:%2:%3.%4")
+            .arg(hours, 2, 10, QChar('0'))
+            .arg(minutes, 2, 10, QChar('0'))
+            .arg(seconds, 2, 10, QChar('0'))
+            .arg(millis, 3, 10, QChar('0'));
+    }
+
+signals:
+    void seekRequested(qint64 positionMs);
+
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+
+        int w = width();
+        int h = height();
+
+        // 1. Fundo da barra
+        p.fillRect(rect(), QColor("#222222"));
+        p.setPen(QColor("#3a3a3a"));
+        p.drawRect(0, 0, w - 1, h - 1);
+
+        if (m_duration <= 0) return;
+
+        // 2. Progresso percorrido
+        double progressRatio = static_cast<double>(m_position) / m_duration;
+        int progressWidth = static_cast<int>(progressRatio * w);
+        p.fillRect(0, 0, progressWidth, h, QColor("#1e3d59"));
+
+        // 3. Linha indicadora da posição do mouse (Hover Guide)
+        if (m_hoverX >= 0 && m_hoverX < w) {
+            p.setPen(QPen(QColor(255, 255, 255, 140), 1, Qt::DashLine));
+            p.drawLine(m_hoverX, 0, m_hoverX, h);
+        }
+
+        // 4. Playhead principal (Linha vertical colorida + seta/marcador)
+        int playheadX = progressWidth;
+        if (playheadX >= w) playheadX = w - 1;
+
+        p.setPen(QPen(QColor("#00bcd4"), 2));
+        p.drawLine(playheadX, 0, playheadX, h);
+
+        p.setBrush(QColor("#00bcd4"));
+        p.setPen(Qt::NoPen);
+        QPolygon marker;
+        marker << QPoint(playheadX - 5, 0)
+               << QPoint(playheadX + 5, 0)
+               << QPoint(playheadX, 6);
+        p.drawPolygon(marker);
+    }
+
+    void mousePressEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton && m_duration > 0) {
+            seekToMousePos(event->pos().x());
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override {
+        if (m_duration > 0) {
+            m_hoverX = event->pos().x();
+            update(); // Redesenha para atualizar a linha do mouse
+
+            if (event->buttons() & Qt::LeftButton) {
+                seekToMousePos(event->pos().x());
+            }
+
+            qint64 hoverMs = posToMs(event->pos().x());
+            QPoint globalPos = mapToGlobal(QPoint(event->pos().x(), -10));
+            QToolTip::showText(globalPos, formatTime(hoverMs), this);
+        }
+    }
+
+    void leaveEvent(QEvent *) override {
+        m_hoverX = -1; // Remove a linha quando o mouse sai da barra
+        update();
+    }
+
+private:
+    qint64 m_duration = 0;
+    qint64 m_position = 0;
+    int m_hoverX = -1; // Posição atual do mouse na barra (-1 quando fora)
+
+    qint64 posToMs(int x) const {
+        if (width() <= 0) return 0;
+        double ratio = static_cast<double>(x) / width();
+        ratio = qBound(0.0, ratio, 1.0);
+        return static_cast<qint64>(ratio * m_duration);
+    }
+
+    void seekToMousePos(int x) {
+        qint64 targetMs = posToMs(x);
+        emit seekRequested(targetMs);
+    }
+};
 
 class VideoPlayer : public QWidget {
     Q_OBJECT
@@ -21,7 +147,7 @@ public:
     // Métodos utilitários que a MainWindow chamará
     void loadVideo(const QUrl &url);
     void seekTo(qint64 positionMs);
-    qint64 position() const;
+    qint64 position() const { return mediaPlayer ? mediaPlayer->position() : 0; }
     QString currentSourcePath() const { return currentMediaUrl.toLocalFile(); }
     void resetPlayer();
 
@@ -38,22 +164,20 @@ signals:
 private slots:
     void onPositionChanged(qint64 positionMs);
     void onDurationChanged(qint64 durationMs);
-    void onSliderMoved(int position);
 
 private:
+    void updateTimeLabel(); // <-- Declarado aqui
+
     QMediaPlayer *mediaPlayer = nullptr;
+    QAudioOutput *audioOutput = nullptr; // <-- Declarado aqui
     QVideoWidget *videoWidget = nullptr;
 
     QStackedLayout *stackedLayout = nullptr;
-    QWidget *overlayWidget = nullptr;
     QPushButton *selectVideoBtn = nullptr;
 
     QPushButton *playPauseButton = nullptr;
-    QSlider *timeSlider = nullptr;
+    TimeBarWidget *timeBar = nullptr;    // <-- Renomeado de timeSlider para timeBar
     QLabel *timeLabel = nullptr;
-
-    bool isSeeking = false;
-    QString formatTime(qint64 ms) const;
 
     QUrl currentMediaUrl;
 };
