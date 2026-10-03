@@ -3,6 +3,7 @@
 #include <QApplication>
 
 int main(int argc, char *argv[]) {
+    // qputenv("QT_FFMPEG_DECODE_FORMAT", "software");
     QApplication app(argc, argv);
 
     // Identify the app so QSettings (used to persist the custom spell-check

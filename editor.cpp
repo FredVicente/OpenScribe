@@ -81,13 +81,42 @@ void Editor::mouseMoveEvent(QMouseEvent *event) {
     QTextEdit::mouseMoveEvent(event);
 }
 
-// Detecta o clique no timestamp e emite o sinal
-void Editor::mouseReleaseEvent(QMouseEvent *event) {
+// Intercepta o PRESSIONAR do mouse para evitar que o QTextEdit mude o cursor de texto
+void Editor::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
-        QTextCursor cursor = cursorForPosition(event->pos());
-        QTextBlock block = cursor.block();
+        QTextCursor cursorAtClick = cursorForPosition(event->pos());
+        QTextBlock block = cursorAtClick.block();
         QString blockText = block.text();
-        int cursorInBlockPos = cursor.position() - block.position();
+        int cursorInBlockPos = cursorAtClick.position() - block.position();
+
+        QRegularExpressionMatchIterator it = timestampRegex.globalMatch(blockText);
+        while (it.hasNext()) {
+            QRegularExpressionMatch match = it.next();
+            if (cursorInBlockPos >= match.capturedStart() && cursorInBlockPos <= match.capturedEnd()) {
+                // Marca que o clique atual foi em um timestamp
+                m_clickedOnTimestamp = true;
+
+                // Aceita o evento SEM chamar QTextEdit::mousePressEvent,
+                // impedindo que o Qt reposicione o cursor de edição!
+                event->accept();
+                return;
+            }
+        }
+    }
+
+    m_clickedOnTimestamp = false;
+    QTextEdit::mousePressEvent(event);
+}
+
+// Intercepta o SOLTAR do mouse para emitir o sinal de seek do vídeo
+void Editor::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->button() == Qt::LeftButton && m_clickedOnTimestamp) {
+        m_clickedOnTimestamp = false;
+
+        QTextCursor cursorAtClick = cursorForPosition(event->pos());
+        QTextBlock block = cursorAtClick.block();
+        QString blockText = block.text();
+        int cursorInBlockPos = cursorAtClick.position() - block.position();
 
         QRegularExpressionMatchIterator it = timestampRegex.globalMatch(blockText);
         while (it.hasNext()) {
@@ -103,6 +132,7 @@ void Editor::mouseReleaseEvent(QMouseEvent *event) {
         }
     }
 
+    m_clickedOnTimestamp = false;
     QTextEdit::mouseReleaseEvent(event);
 }
 
@@ -156,6 +186,41 @@ bool Editor::viewportEvent(QEvent *event) {
 }
 
 void Editor::keyPressEvent(QKeyEvent *event) {
+    // Atalho Alt + Shift + Seta Esquerda -> Selecionar até o início da linha
+    if ((event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier)) && event->key() == Qt::Key_Left) {
+        moveCursor(QTextCursor::StartOfLine, QTextCursor::KeepAnchor);
+        event->accept();
+        return;
+    }
+
+    // Atalho Alt + Shift + Seta Direita -> Selecionar até o fim da linha
+    if ((event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier)) && event->key() == Qt::Key_Right) {
+        moveCursor(QTextCursor::EndOfLine, QTextCursor::KeepAnchor);
+        event->accept();
+        return;
+    }
+
+    // Atalho Alt + Seta Esquerda -> Início da Linha (Home)
+    if ((event->modifiers() & Qt::AltModifier) && event->key() == Qt::Key_Left) {
+        moveCursor(QTextCursor::StartOfLine);
+        event->accept();
+        return;
+    }
+
+    // Atalho Alt + Seta Direita -> Fim da Linha (End)
+    if ((event->modifiers() & Qt::AltModifier) && event->key() == Qt::Key_Right) {
+        moveCursor(QTextCursor::EndOfLine);
+        event->accept();
+        return;
+    }
+
+    // Atalho Ctrl + Ç (ou Ctrl + Ccedilla) para inserir "Depoente: "
+    if ((event->modifiers() & Qt::ControlModifier) && event->key() == Qt::Key_Ccedilla) {
+        textCursor().insertText("Preposto:");
+        event->accept();
+        return;
+    }
+
     if (event->key() == Qt::Key_Tab) {
         emit playPauseRequested();
         event->accept(); // Informa ao Qt que o evento foi consumido (evita navegação de foco e tabulação)

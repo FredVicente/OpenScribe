@@ -56,6 +56,7 @@ protected:
     bool viewportEvent(QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
     bool canInsertFromMimeData(const QMimeData *source) const override;
@@ -67,6 +68,8 @@ private:
 
     QRegularExpression timestampRegex{R"(\[(\d{2}):(\d{2}):(\d{2})\.(\d{3})\])"};
     bool parseTimestamp(const QString &text, qint64 &outMs);
+
+    bool m_clickedOnTimestamp = false;
 };
 
 #endif // EDITOR_H
