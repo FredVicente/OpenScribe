@@ -10,6 +10,7 @@
 #include <QUrl>
 #include <QSyntaxHighlighter>
 #include "spellchecker.h"
+#include "shortcutmanager.h"
 
 // Realçador de sintaxe para pintar os timestamps [HH:MM:SS.sss]
 class TimestampHighlighter : public QSyntaxHighlighter {
@@ -46,10 +47,13 @@ public:
 
     // Método público para inserir o timestamp na posição do cursor
     void insertTimestamp(qint64 positionMs);
-
+public slots:
+    void reloadSettings();
 signals:
     void timestampClicked(qint64 positionMs);
     void playPauseRequested();
+    void seekForwardRequested();
+    void seekBackwardRequested();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -70,6 +74,8 @@ private:
     bool parseTimestamp(const QString &text, qint64 &outMs);
 
     bool m_clickedOnTimestamp = false;
+    QMap<QString, QString> m_shortcuts;
+    QList<Snippet> m_snippets;
 };
 
 #endif // EDITOR_H

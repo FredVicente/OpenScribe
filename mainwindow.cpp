@@ -31,9 +31,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     editor->setAcceptRichText(true);
     editor->setAutoFormatting(QTextEdit::AutoNone);
 
-    QShortcut *timestampShortcut = new QShortcut(QKeySequence("Ctrl+;"), this);
+    timestampShortcut = new QShortcut(this);
     timestampShortcut->setContext(Qt::ApplicationShortcut);
     connect(timestampShortcut, &QShortcut::activated, this, &MainWindow::insertVideoTimestamp);
+    loadShortcutsAndSnippets();
 
     spellHighlighter = new SpellHighlighter(editor->document());
     editor->setSpellHighlighter(spellHighlighter);
@@ -44,6 +45,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(editor, &Editor::playPauseRequested, player, &VideoPlayer::togglePlayPause);
     connect(editor->document(), &QTextDocument::modificationChanged, this, [this](bool /*changed*/) {
         updateWindowTitle();
+    });
+
+    connect(editor, &Editor::seekForwardRequested, player, [this]() {
+        player->seekForward(5000); // 5000 ms = 5 segundos
+    });
+    connect(editor, &Editor::seekBackwardRequested, player, [this]() {
+        player->seekBackward(5000); // 5000 ms = 5 segundos
     });
 
     // 2. Criar o QSplitter (painel com divisão ajustável)
@@ -130,6 +138,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     copyAct->setShortcut(QKeySequence::Copy);
     QAction *pasteAct = editMenu->addAction(tr("&Paste"), this, &MainWindow::paste);
     pasteAct->setShortcut(QKeySequence::Paste);
+    editMenu->addSeparator();
+    QAction *shortcutsAct = editMenu->addAction(tr("Atalhos e Snippets..."), this, [this]() {
+        SettingsDialog dialog(this);
+        connect(&dialog, &SettingsDialog::settingsSaved, this, &MainWindow::loadShortcutsAndSnippets);
+        dialog.exec();
+    });
+
+    // Chame o método de carregamento inicial
+    loadShortcutsAndSnippets();
 
     // Format Menu
     QMenu *formatMenu = menuBar()->addMenu(tr("F&ormat"));
@@ -176,6 +193,25 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     applyPageSetup();
     applySystemTheme();
+}
+
+void MainWindow::loadShortcutsAndSnippets() {
+    QMap<QString, QString> shortcuts;
+    ShortcutManager::loadShortcuts(shortcuts);
+
+    // Atualiza a combinação de teclas do atalho do Timestamp na MainWindow
+    if (shortcuts.contains(ShortcutManager::ACTION_INSERT_TIMESTAMP)) {
+        QString keySeqStr = shortcuts.value(ShortcutManager::ACTION_INSERT_TIMESTAMP);
+        timestampShortcut->setKey(QKeySequence(keySeqStr));
+    } else {
+        // Padrão caso não exista no arquivo
+        timestampShortcut->setKey(QKeySequence("Ctrl+;"));
+    }
+
+    // Passa a ordem de recarga ao Editor
+    if (editor) {
+        editor->reloadSettings();
+    }
 }
 
 void MainWindow::insertVideoTimestamp() {

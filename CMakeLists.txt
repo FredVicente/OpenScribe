@@ -25,6 +25,8 @@ add_executable(OpenScribe
     editor.h editor.cpp
     videoplayer.h videoplayer.cpp
     projectmanager.h projectmanager.cpp
+    shortcutmanager.h shortcutmanager.cpp
+    settingsdialog.h settingsdialog.cpp
     # bundled single-file zip library (public domain)
 )
 

@@ -39,6 +39,8 @@
 #include <QStyleHints>
 #include "editor.h"
 #include "videoplayer.h"
+#include "settingsdialog.h"
+#include "shortcutmanager.h"
 
 // Subclass QTextEdit to expose viewport margins, log paint/update events, and handle key presses
 
@@ -50,6 +52,7 @@ public:
     ~MainWindow();
 
 private slots:
+    void loadShortcutsAndSnippets();
     // File menu
     void newProject();
     void openProject();
@@ -105,6 +108,8 @@ private:
     void applyPageSetup();
     bool maybeSave();
     void updateWindowTitle();
+
+    QShortcut *timestampShortcut = nullptr;
 };
 
 #endif // MAINWINDOW_H

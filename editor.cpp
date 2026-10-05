@@ -186,67 +186,86 @@ bool Editor::viewportEvent(QEvent *event) {
 }
 
 void Editor::keyPressEvent(QKeyEvent *event) {
-    // Atalho Alt + Shift + Seta Esquerda -> Selecionar até o início da linha
+    // Converte o evento de tecla atual para uma sequência no formato de texto (ex: "Ctrl+C", "Tab")
+    QKeySequence keySeq(event->modifiers() | event->key());
+    QString currentKeyString = keySeq.toString(QKeySequence::PortableText);
+
+    // Trata Play/Pause
+    if (m_shortcuts.contains(ShortcutManager::ACTION_PLAY_PAUSE)) {
+        if (currentKeyString == m_shortcuts.value(ShortcutManager::ACTION_PLAY_PAUSE)) {
+            emit playPauseRequested();
+            event->accept();
+            return;
+        }
+    }
+
+    // Trata Avançar 5s
+    if (m_shortcuts.contains(ShortcutManager::ACTION_SEEK_FORWARD)) {
+        if (currentKeyString == m_shortcuts.value(ShortcutManager::ACTION_SEEK_FORWARD)) {
+            emit seekForwardRequested();
+            event->accept();
+            return;
+        }
+    }
+
+    // Trata Voltar 5s
+    if (m_shortcuts.contains(ShortcutManager::ACTION_SEEK_BACKWARD)) {
+        if (currentKeyString == m_shortcuts.value(ShortcutManager::ACTION_SEEK_BACKWARD)) {
+            emit seekBackwardRequested();
+            event->accept();
+            return;
+        }
+    }
+
+    // 3. Trata Snippets Dinâmicos (Atalhos por combinação de teclas)
+    for (const Snippet &snip : m_snippets) {
+        if (!snip.shortcut.isEmpty() && currentKeyString == snip.shortcut) {
+            textCursor().insertText(snip.text);
+            event->accept();
+            return;
+        }
+    }
+
+    // -------------------------------------------------------------
+    // Atalhos fixos de navegação mantidos
+    // -------------------------------------------------------------
     if ((event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier)) && event->key() == Qt::Key_Left) {
         moveCursor(QTextCursor::StartOfLine, QTextCursor::KeepAnchor);
         event->accept();
         return;
     }
 
-    // Atalho Alt + Shift + Seta Direita -> Selecionar até o fim da linha
     if ((event->modifiers() == (Qt::AltModifier | Qt::ShiftModifier)) && event->key() == Qt::Key_Right) {
         moveCursor(QTextCursor::EndOfLine, QTextCursor::KeepAnchor);
         event->accept();
         return;
     }
 
-    // Atalho Alt + Seta Esquerda -> Início da Linha (Home)
     if ((event->modifiers() & Qt::AltModifier) && event->key() == Qt::Key_Left) {
         moveCursor(QTextCursor::StartOfLine);
         event->accept();
         return;
     }
 
-    // Atalho Alt + Seta Direita -> Fim da Linha (End)
     if ((event->modifiers() & Qt::AltModifier) && event->key() == Qt::Key_Right) {
         moveCursor(QTextCursor::EndOfLine);
         event->accept();
         return;
     }
 
-    // Atalho Ctrl + Ç (ou Ctrl + Ccedilla) para inserir "Depoente: "
-    if ((event->modifiers() & Qt::ControlModifier) && event->key() == Qt::Key_Ccedilla) {
-        textCursor().insertText("Preposto:");
-        event->accept();
-        return;
-    }
+    // -------------------------------------------------------------
+    // Trata Enter/Return para novos parágrafos
+    // -------------------------------------------------------------
+    const bool isReturn = (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter);
 
-    if (event->key() == Qt::Key_Tab) {
-        emit playPauseRequested();
-        event->accept(); // Informa ao Qt que o evento foi consumido (evita navegação de foco e tabulação)
-        return;
-    }
-    const bool isReturn = (event->key() == Qt::Key_Return ||
-                           event->key() == Qt::Key_Enter);
-
-    // Take explicit control of plain (unmodified) Return/Enter so a single
-    // press always starts exactly one new paragraph. This removes the
-    // double-Enter behaviour, which is caused by inherited paragraph
-    // spacing/margins (e.g. carried over from an opened HTML document) that
-    // can make the first Enter appear to do nothing.
-    //
-    // Shift+Enter is intentionally left to the base class so it still works
-    // as a soft line break within the same paragraph.
     if (isReturn && !(event->modifiers() & Qt::ShiftModifier)) {
         QTextCursor cursor = textCursor();
         cursor.beginEditBlock();
 
-        // Start the new paragraph with normalised spacing
         QTextBlockFormat blockFmt = cursor.blockFormat();
         blockFmt.setTopMargin(0);
         blockFmt.setBottomMargin(0);
 
-        // Don't carry the spell-check underline into the fresh paragraph
         QTextCharFormat charFmt = cursor.charFormat();
         charFmt.setUnderlineStyle(QTextCharFormat::NoUnderline);
 
@@ -362,4 +381,13 @@ void Editor::insertFromMimeData(const QMimeData *source) {
     }
 
     QTextEdit::insertFromMimeData(source);
+}
+
+void Editor::reloadSettings() {
+    m_shortcuts.clear();
+    m_snippets.clear();
+
+    // Carrega através do ShortcutManager
+    ShortcutManager::loadShortcuts(m_shortcuts);
+    ShortcutManager::loadSnippets(m_snippets);
 }

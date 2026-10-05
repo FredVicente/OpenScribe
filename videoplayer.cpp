@@ -112,6 +112,21 @@ void VideoPlayer::seekTo(qint64 positionMs) {
     mediaPlayer->setPosition(positionMs);
 }
 
+void VideoPlayer::seekForward(qint64 milliseconds) {
+    qint64 currentPos = mediaPlayer->position();
+    qint64 duration = mediaPlayer->duration();
+    qint64 newPos = qMin(currentPos + milliseconds, duration);
+
+    mediaPlayer->setPosition(newPos);
+}
+
+void VideoPlayer::seekBackward(qint64 milliseconds) {
+    qint64 currentPos = mediaPlayer->position();
+    qint64 newPos = qMax(qint64(0), currentPos - milliseconds);
+
+    mediaPlayer->setPosition(newPos);
+}
+
 void VideoPlayer::onPositionChanged(qint64 pos) {
     timeBar->setPosition(pos);
     updateTimeLabel();

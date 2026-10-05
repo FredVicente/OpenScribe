@@ -184,6 +184,8 @@ public slots:
     void play();
     void pause();
     void togglePlayPause();
+    void seekForward(qint64 milliseconds = 5000);  // Avança (padrão 5000ms / 5s)
+    void seekBackward(qint64 milliseconds = 5000); // Volta (padrão 5000ms / 5s)
 
 signals:
     void positionChanged(qint64 positionMs);
