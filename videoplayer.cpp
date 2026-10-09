@@ -94,10 +94,17 @@ void VideoPlayer::togglePlayPause() {
     if (mediaPlayer->playbackState() == QMediaPlayer::PlayingState) {
         pause();
     } else {
+        // Se estava pausado e vai dar play, recua ~300ms para compensar
+        qint64 currentPos = mediaPlayer->position();
+        qint64 rewindAmount = 200;
+
+        if (currentPos > rewindAmount) {
+            mediaPlayer->setPosition(currentPos - rewindAmount);
+        }
+
         play();
     }
 }
-
 void VideoPlayer::play() {
     mediaPlayer->play();
     playPauseButton->setIcon(style()->standardIcon(QStyle::SP_MediaPause));
